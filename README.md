@@ -1,6 +1,6 @@
 # Apuane
 
-![The Apuan Alps just after sunrise on 10 August, seen from a boat 3 km offshore](docs/cover.jpg)
+![The sun rising over the Apuan Alps on 17 May, seen from a boat 3 km offshore](docs/cover.jpg)
 
 The Apuan Alps (Tuscany, Italy) seen from a boat sailing parallel to the coast between Bocca di Magra and Viareggio, rendered live in the browser.
 
