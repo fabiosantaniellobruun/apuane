@@ -6,6 +6,8 @@ The Apuan Alps (Tuscany, Italy) seen from a boat sailing parallel to the coast b
 
 The terrain, towns and sea are three.js, built from open elevation data, orthophotos and OpenStreetMap buildings. The sky and the volumetric clouds come from [Cloud Lab](https://github.com/lovisdotio/cloud-lab) by Lovis Odin (MIT), extended so that clouds sit on the ridges, pass in front of and behind the mountains, and are reflected in the sea. The sun follows the real date and time for this place.
 
+**Live: [fabiosantaniellobruun.github.io/apuane](https://fabiosantaniellobruun.github.io/apuane/)** (about 14 MB of data on first load; at night in Rome the default *Now* view is dark, switch to *Free*).
+
 ## Run it
 
 ```sh
@@ -14,6 +16,8 @@ python3 scripts/serve.py   # then open http://127.0.0.1:8765/web/
 ```
 
 `serve.py` is a static server that turns caching off. Cloud Lab loads its shaders at runtime, and a stale cached `trace.glsl` makes the terrain disappear. It serves the project root (not `web/`), because the page loads `node_modules/three` and `vendor/cloud-lab`.
+
+Every push to `main` publishes the site with `.github/workflows/pages.yml`, which copies `web/`, `vendor/` and the parts of three.js the page imports.
 
 You need a browser with WebGL 2 and filterable float textures. It has been tested in Chrome only.
 

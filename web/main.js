@@ -3,7 +3,7 @@
 // Cloud Lab frame (km): x = east, y = up, z = north, yaw = compass bearing.
 import * as THREE from 'three';
 import {Reflector} from 'three/addons/objects/Reflector.js';
-import {createCloudRenderer, scene as cloudScene, lighting, clouds} from '/vendor/cloud-lab/engine/index.mjs';
+import {createCloudRenderer, scene as cloudScene, lighting, clouds} from '../vendor/cloud-lab/engine/index.mjs';
 import {sunPosition, romeTime, sunTimes} from './sun.js';
 import {lang, tr, translate} from './i18n.js';
 
