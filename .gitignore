@@ -1,0 +1,8 @@
+.venv/
+node_modules/
+__pycache__/
+.DS_Store
+.claude/
+# Sources are large and rebuilt by scripts/fetch; only the notes are kept.
+data/*
+!data/SOURCES.md

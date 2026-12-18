@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Cloud Lab · GPU stability check</title>
+<style>
+  body{background:#101620;color:#f5f8ff;font:16px system-ui;margin:5vw}
+  canvas{width:min(100%,960px);display:block}
+</style>
+<h1>Cloud Lab · GPU stability</h1>
+<p role="status">Tracking a backlit wisp for ten frames…</p>
+<canvas></canvas>
+<script type="module">
+  import * as lib from '../engine/index.mjs';
+  import {flight} from '../examples/camera.mjs';
+  import {checkStability} from './stability.mjs';
+  const status=document.querySelector('[role="status"]'),canvas=document.querySelector('canvas');
+  let renderer;
+  try{
+    renderer=await lib.createCloudRenderer(canvas);
+    const results=checkStability(renderer,canvas,lib,flight);
+    status.textContent='Passed · Peak change '+results.jump+' / 255 · '+results.values.join(' ');
+  }catch(e){
+    status.textContent='Failed · '+e.message;
+    throw e;
+  }finally{renderer?.dispose()}
+</script>
+</html>

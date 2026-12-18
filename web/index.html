@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apuane dal mare</title>
+<style>
+  :root { color-scheme: dark; font: 13px/1.35 system-ui, sans-serif; }
+  body { margin: 0; background: #0b0f17; color: #eef; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; }
+  #land { touch-action: none; cursor: grab; }
+  #land:active { cursor: grabbing; }
+  #panel { position: fixed; top: 12px; left: 12px; width: 250px; max-height: calc(100dvh - 60px); overflow-y: auto; padding: 4px 14px; display: grid; gap: 4px;
+         background: #0d121cd0; border-radius: 12px; backdrop-filter: blur(8px); }
+  #panel[hidden] { display: none; }
+  details { display: grid; gap: 8px; padding-block: 8px; }
+  details > :not(summary) { margin-top: 8px; }
+  summary { cursor: pointer; font-weight: 600; }
+  label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+  label input[type=range], label select { grid-column: 1 / -1; width: 100%; }
+  /* Native arrow ignores padding: replace it with a chevron inset like the text. */
+  select { font: inherit; color: inherit; height: 2rem; box-sizing: border-box; border: 1px solid #ffffff30; border-radius: 6px;
+           appearance: none; padding-inline: 0.875rem 2.5rem;
+           background: #1a2133 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23eeeeff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 0.875rem center / 0.75rem auto; }
+  @media (forced-colors: active) { select { appearance: auto; background-image: none; padding-inline-end: 0.875rem; } }
+  output { font-variant-numeric: tabular-nums; opacity: .7; }
+  input[type=date] { font: inherit; color: inherit; height: 2rem; box-sizing: border-box; padding-inline: 0.875rem; border: 1px solid #ffffff30; border-radius: 6px; background: #1a2133; }
+  .row { display: flex; gap: 8px; }
+  .copy { padding-block: 10px; border-top: 1px solid #ffffff20; }
+  .lang { padding-block: 10px 6px; border-bottom: 1px solid #ffffff20; }
+  button { font: inherit; padding: 6px 10px; border-radius: 8px; border: 0; background: #2b3550; color: inherit; cursor: pointer; }
+  #status, #credits { position: fixed; left: 12px; bottom: 10px; opacity: .75; }
+  #status { top: 50%; left: 50%; bottom: auto; translate: -50% -50%; font-size: 15px; opacity: 1; }
+  #credits { font-size: 11px; max-width: 40vw; left: auto; right: 12px; top: 10px; bottom: auto; text-align: right; }
+  #time { position: fixed; bottom: 14px; left: 50%; translate: -50% 0; width: min(760px, calc(100vw - 300px)); padding: 10px 14px;
+          display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 16px;
+          background: #0d121cd0; border-radius: 12px; backdrop-filter: blur(8px); }
+  #time[hidden] { display: none; }
+  #free { display: grid; grid-template-columns: 1.3fr auto 1fr 1.2fr; align-items: end; gap: 14px; }
+  /* Both panes share one cell and the hidden one keeps its space, so switching mode never resizes the bar. */
+  #free, #now-info { grid-area: 1 / 2; }
+  #free[hidden] { display: grid; visibility: hidden; }
+  #now-info[hidden] { display: block; visibility: hidden; }
+  #now-info, #sun-info { margin: 0; font-variant-numeric: tabular-nums; }
+  #sun-info { grid-column: 1 / -1; text-align: center; opacity: .7; }
+  .seg { display: flex; margin: 0; padding: 2px; border: 1px solid #ffffff30; border-radius: 8px; }
+  .seg label { display: block; padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+  .seg label:has(:checked) { background: #2b3550; }
+  .seg label:has(:focus-visible) { outline: 2px solid #9cc4ff; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>
+<canvas id="land" aria-label="Le Alpi Apuane viste dal mare. Trascina per guardarti intorno."></canvas>
+<p id="status">Carico rilievo e dati…</p>
+<form id="panel" hidden>
+  <label class="lang">Lingua dei controlli <select id="lang"><option value="it">Italiano</option><option value="en">English</option></select></label>
+  <details open><summary>Barca</summary>
+    <label>Lungo la costa <output id="o-along"></output><input id="along" type="range" min="0" max="1" step="any" value="0.55"></label>
+    <label>Distanza dalla riva <output id="o-off"></output><input id="off" type="range" min="1" max="15" step="0.1" value="3"></label>
+    <label>Occhi sul mare <output id="o-eye"></output><input id="eye" type="range" min="1.5" max="60" step="0.5" value="2.5"></label>
+    <label>Obiettivo (FOV verticale) <output id="o-fov"></output><input id="fov" type="range" min="6" max="70" step="1" value="32"></label>
+    <label>Dondolio e onde <output id="o-rock"></output><input id="rock" type="range" min="0" max="3" step="0.05" value="1"></label>
+    <label>Velocità <output id="o-speed"></output><input id="speed" type="range" min="5" max="400" step="5" value="100"></label>
+    <label>Direzione <select id="dir"><option value="1">verso Viareggio (SE)</option><option value="-1">verso Bocca di Magra (NW)</option></select></label>
+    <label><span><input id="mirror" type="checkbox" checked> Riflessi sul mare</span></label>
+    <div class="row"><button type="button" id="sail">Naviga</button></div>
+  </details>
+  <details><summary>Luce</summary>
+    <label>Colori della luce <select id="light"><option value="auto">Automatici (dall'altezza del sole)</option></select></label>
+    <label>Foschia <output id="o-haze"></output><input id="haze" type="range" min="0" max="3" step="0.05" value="1"></label>
+  </details>
+  <details open><summary>Nuvole</summary>
+    <label>Tipo <select id="cloud"><option value="">nessuna</option></select></label>
+    <label>Qualità <select id="cq"><option value="0">Veloce (passo lungo)</option><option value="1" selected>Media</option><option value="2">Alta (lenta)</option></select></label>
+    <label>Forma (seme) <output id="o-seed"></output><input id="seed" type="range" min="1" max="99" step="1" value="18"></label>
+    <label><span><input id="seedRandom" type="checkbox" checked> Forma casuale a ogni caricamento</span></label>
+    <label>Posizione lungo la costa <output id="o-cAlong"></output><input id="cAlong" type="range" min="-10" max="40" step="0.5" value="12.5"></label>
+    <label>Distanza dalla costa <output id="o-cInland"></output><input id="cInland" type="range" min="-15" max="40" step="0.5" value="20"></label>
+    <label>Quota <output id="o-cAlt"></output><input id="cAlt" type="range" min="-2" max="4" step="0.05" value="0"></label>
+    <label>Dimensione <output id="o-cSize"></output><input id="cSize" type="range" min="0.3" max="3" step="0.05" value="1"></label>
+    <label>Estensione (strati e mare di nubi) <output id="o-cSpread"></output><input id="cSpread" type="range" min="4" max="140" step="1" value="30"></label>
+    <label>Densità <output id="o-density"></output><input id="density" type="range" min="0.15" max="2.5" step="0.05" value="1"></label>
+    <label>Erosione <output id="o-erosion"></output><input id="erosion" type="range" min="0.25" max="2.2" step="0.05" value="1.38"></label>
+    <label>Velocità del vento <output id="o-wind"></output><input id="wind" type="range" min="0" max="24" step="0.5" value="1"></label>
+    <label>Taglio del vento <output id="o-shear"></output><input id="shear" type="range" min="-2" max="2" step="0.02" value="0.36"></label>
+    <label>Convezione <output id="o-lift"></output><input id="lift" type="range" min="0" max="2" step="0.02" value="0.55"></label>
+    <label>Vortici <output id="o-swirl"></output><input id="swirl" type="range" min="0" max="2" step="0.02" value="0.32"></label>
+    <label>Diffusione della luce <output id="o-scattering"></output><input id="scattering" type="range" min="0.12" max="2" step="0.02" value="1"></label>
+    <label>Raggi di luce <output id="o-rays"></output><input id="rays" type="range" min="0" max="3" step="0.05" value="1"></label>
+  </details>
+  <div class="row copy"><button type="button" id="copy">Copia impostazioni (JSON)</button></div>
+</form>
+<form id="time" hidden>
+  <fieldset class="seg"><legend class="sr">Momento</legend>
+    <label><input type="radio" name="mode" value="now"> Adesso</label>
+    <label><input type="radio" name="mode" value="free" checked> Libero</label>
+  </fieldset>
+  <div id="free">
+    <label>Giorno <output id="o-day"></output><input id="day" type="range" min="1" max="365" step="1"></label>
+    <input id="date" type="date" aria-label="Scegli la data dal calendario">
+    <label>Ora <output id="o-hour"></output><input id="hour" type="range" min="0" max="24" step="any" value="15.75"></label>
+    <label>Tempo <output id="o-flow"></output><input id="flow" type="range" min="0" max="60" step="1" value="0"></label>
+  </div>
+  <p id="now-info" hidden></p>
+  <p id="sun-info"></p>
+</form>
+<p id="credits"></p>
+<script type="importmap">
+  { "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+</script>
+<script type="module" src="main.js"></script>
+</html>

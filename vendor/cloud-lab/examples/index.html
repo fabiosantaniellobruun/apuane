@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud Lab · Sun gate</title>
+<style>
+  body { margin:0; background:#182031; color:white; font:14px system-ui }
+  canvas { display:block; width:100vw; height:100dvh }
+  button,output { position:fixed; bottom:24px; left:24px; padding:12px 20px; background:#141721bb; color:white; border:0; border-radius:32px; font:inherit }
+  button { cursor:pointer }
+</style>
+<canvas aria-label="Fly through a golden cumulus"></canvas>
+<output>Preparing the sky…</output>
+<button hidden>Pause</button>
+<script type="module">
+  import {createCloudRenderer} from '../engine/index.mjs'
+  import {Camera} from './camera.mjs'
+  import {recipe} from './experiences.mjs'
+
+  const canvas = document.querySelector('canvas')
+  const status = document.querySelector('output')
+  const toggle = document.querySelector('button')
+  const state = recipe('passage')
+  const rig = new Camera(state.cloud, innerWidth/innerHeight)
+  rig.setMode('fly', 'passage')
+
+  try {
+    const engine = await createCloudRenderer(canvas)
+    let last, time = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches
+    function render() {
+      rig.seek(time)
+      engine.draw(state, rig.view, time, { quality: playing ? 0 : 2, accumulate: false })
+    }
+    function resize() {
+      const scale = Math.min(devicePixelRatio, Math.sqrt(1e6 / (innerWidth*innerHeight)))
+      canvas.width = Math.max(1, Math.round(innerWidth*scale))
+      canvas.height = Math.max(1, Math.round(innerHeight*scale))
+      rig.resize(innerWidth/innerHeight)
+      render()
+    }
+    function tick(now) {
+      if (playing) {
+        time += Math.min(.1, (now - (last ?? now)) / 1000)
+        render()
+      }
+      last = now
+      requestAnimationFrame(tick)
+    }
+    function label() { toggle.textContent = playing ? 'Pause' : 'Fly' }
+    toggle.onclick = () => { playing = !playing; label(); render() }
+    addEventListener('resize', resize)
+    resize()
+    label()
+    status.hidden = true
+    toggle.hidden = false
+    requestAnimationFrame(tick)
+  } catch (error) {
+    status.textContent = error.message
+  }
+</script>
+</html>
