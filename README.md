@@ -19,7 +19,7 @@ python3 scripts/serve.py   # then open http://127.0.0.1:8765/web/
 
 Every push to `main` publishes the site with `.github/workflows/pages.yml`, which copies `web/`, `vendor/` and the parts of three.js the page imports.
 
-You need a browser with WebGL 2 and filterable float textures. It has been tested in Chrome only.
+You need a browser with WebGL 2 (the heightmaps are half-float textures, which iPhones can filter too). It has been tested in Chrome only.
 
 ## Controls
 

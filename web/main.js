@@ -21,14 +21,20 @@ async function inflate(url) {
   if (!res.ok) throw Error(`${url}: ${res.status}`);
   return new Response(res.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
 }
+// Half float of every int16 height times heightStep: one table, not 22 million conversions.
+const halfOf = new Uint16Array(65536);
+for (let k = -32768; k < 32768; k++) halfOf[k & 0xffff] = THREE.DataUtils.toHalfFloat(k * meta.heightStep);
 async function heightTexture(name, n) {
   const d = new Int16Array(await inflate(`data/height-${name}.bin`));
   const f = new Float32Array(n * n);
   // build.py stores differences along x then y: add them back up row by row, then column by column
   for (let y = 0, i = 0; y < n; y++) for (let x = 0, s = 0; x < n; x++, i++) f[i] = s += d[i];
   for (let i = n; i < f.length; i++) f[i] += f[i - n];
-  for (let i = 0; i < f.length; i++) f[i] *= meta.heightStep;
-  const t = new THREE.DataTexture(f, n, n, THREE.RedFormat, THREE.FloatType);
+  const h = new Uint16Array(f.length);
+  for (let i = 0; i < f.length; i++) h[i] = halfOf[f[i] & 0xffff];   // f holds the stored int16 values
+  // Half floats: whole metres up to 2048 m, 2 m steps above (only the far grid), half the GPU memory
+  // (45 MB instead of 89), and filterable everywhere (iPhones can't filter 32-bit floats: no OES_texture_float_linear).
+  const t = new THREE.DataTexture(h, n, n, THREE.RedFormat, THREE.HalfFloatType);
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
@@ -71,16 +77,17 @@ float heightAt(vec2 xz) {
   vec2 u = rectUv(nearRect, xz);
   return inside(u) > .5 ? textureLod(nearH, u, 0.).r : textureLod(farH, rectUv(farRect, xz), 0.).r;
 }
-// Soft shadow: march towards the sun over the heightfield.
+// Soft shadow: march towards the sun over the heightfield. 28 steps growing by 1.32 reach as far (~28 km) as
+// 52 by 1.16, at about half the cost: the land is seen from kilometres away.
 float terrainShadow(vec3 p) {
   if (sun.y <= 0.) return 0.;
   float res = 1., t = 12.;
-  for (int i = 0; i < 52; i++) {
+  for (int i = 0; i < 28; i++) {
     vec3 q = p + sun * t;
     if (q.y > 2200.) break;
     res = min(res, 9. * (q.y - heightAt(q.xz)) / t);
     if (res < 0.) break;
-    t *= 1.16;
+    t *= 1.32;
   }
   return clamp(res, 0., 1.) * smoothstep(0., .04, sun.y);
 }
@@ -451,7 +458,7 @@ const DEFAULTS = {
   along: 0.5516, off: 3, eye: 2.5, fov: 32, rock: 0, speed: 5, dir: '-1', mirror: true,
   light: 'auto', haze: 1,
   cloud: 'stratocumulus', cq: '1', seed: 19, seedRandom: true, cAlong: 12.5, cInland: 20, cAlt: 0, cSize: 1, cSpread: 30,
-  density: 1, erosion: 1.4, wind: 1, shear: 0.36, lift: 0.56, swirl: 0.32, scattering: 1, rays: 1,
+  density: 1, erosion: 1.4, wind: 1, shear: 0.36, lift: 0.56, swirl: 0.32, scattering: 1, rays: 0,   // rays: Cloud Lab's cloud shadows in the haze draw dark vertical bands in the sky
   hour: 15.75, flow: 0,
 };
 function apply(s) {   // the inverse of settings(): also takes a preset or a pasted JSON
