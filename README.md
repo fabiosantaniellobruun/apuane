@@ -50,6 +50,7 @@ For low clouds caught on the ridges, try *Stratocumulus*, distance 14 km, altitu
 
 - `engine/trace.glsl`: uniforms `landColor`, `landDepth`, `landOn`, `landFar`, `landScale`, `landSea`, `blanketSize`. The ray march stops at the terrain distance; clouds are reflected on the sea; layered clouds (`sea`, `stratocumulus`) have an adjustable extent with a soft round edge instead of a fixed 140 km.
 - `engine/index.mjs`: `draw()` accepts `{land, blanket}` and binds the two textures to units 5 and 6.
+- `engine/noise.mjs`: exports `cells()` and runs as a module worker started by `index.mjs`, so the browser computes the 3.4 MB noise volume (same bytes, ~0.5 s) instead of downloading `cells.dat`, which is gone.
 - Without `land` it behaves as the original (apart from `blanket`, which defaults to 140 km).
 
 ## Data
@@ -60,7 +61,7 @@ The built data is committed in `web/data/` (about 14 MB), so the viewer runs rig
 | --- | --- | --- |
 | `height-near.bin` | 3.2 | 4000 × 4000 heights at 12.5 m, 1 m steps, stored as differences along x then y (int16), deflated |
 | `height-far.bin` | 3.0 | 2500 × 2500 at 60 m, same encoding |
-| `buildings.bin` | 4.0 | footprints only: vertices in 0.1 m (delta-coded int32), ring sizes, base, height, colour per building, deflated |
+| `buildings.bin` | 3.2 | footprints only: ring sizes, base, height, colour per building, then vertices in 0.1 m (delta-coded, zigzag varints), deflated |
 | `ortho.webp` | 1.5 | 4096 px orthophoto, ~12 m per pixel |
 | `ortho_coast.webp` | 3.2 | 6144 px orthophoto of the coast, ~4.6 m per pixel |
 

@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {clouds,lighting,scene,frame,direction,orbit} from '../engine/index.mjs';
 import {grid,buildForm} from '../engine/forms.mjs';
+import {cells} from '../engine/noise.mjs';
 import {Camera,aim,flight,duration} from '../examples/camera.mjs';
 
 const ids=Object.keys(clouds);
@@ -89,9 +90,11 @@ test('Guided flight hands over to independent first-person movement',()=>{
   assert.ok(!rig.guided);
   rig.reset();near(rig.radius,distance);
 });
-test('Volume tile has four channels and a seamless 96-cube layout',()=>{
-  const bytes=readFileSync(new URL('../engine/cells.dat',import.meta.url));
+test('Volume tile has four channels, a 96-cube layout and the bytes of the original cells.dat',()=>{
+  const bytes=cells();
   assert.equal(bytes.length,4*96**3);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),'1f62e8a3113dd96e9e565e914339633fea536b6f9561971172fab699b1928daf');
+  assert.deepEqual(cells(),bytes);   // seed resets: same bytes on every call
 });
 
 test('The inspector sees the primitives used to construct the volume',()=>{

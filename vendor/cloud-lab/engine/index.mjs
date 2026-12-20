@@ -61,8 +61,17 @@ void main(){
 async function source(name){
   const response=await fetch(new URL(name,import.meta.url));
   if(!response.ok)throw Error('Cloud Lab could not load '+name);
-  return name.endsWith('.dat')?new Uint8Array(await response.arrayBuffer()):response.text();
+  return response.text();
 }
+// The noise volume is computed in a worker (noise.mjs) instead of downloaded. Started on import (in browsers;
+// Node imports this module for tests), so it runs while the page loads its other data. The catch only marks
+// the promise handled: createCloudRenderer awaits it and rethrows.
+const noise=typeof Worker!=='undefined'&&new Promise((resolve,reject)=>{
+  const worker=new Worker(new URL('noise.mjs',import.meta.url),{type:'module'});
+  worker.onmessage=e=>{worker.terminate();resolve(e.data);};
+  worker.onerror=e=>{worker.terminate();reject(Error('Cloud Lab could not build its noise: '+e.message));};
+});
+noise&&noise.catch(()=>{});
 const shapeSize=[160,112,160],lightSize=[96,72,96];
 
 // The renderer owns its WebGL2 context. No DOM, input events or animation loop.
@@ -70,7 +79,7 @@ export async function createCloudRenderer(canvas){
   const gl=canvas.getContext('webgl2',{alpha:false,depth:false,antialias:false,
     preserveDrawingBuffer:true,powerPreference:'high-performance'});
   if(!gl)throw Error('Cloud Lab needs WebGL 2. Enable graphics acceleration and reload.');
-  const [shared,bake,trace,cells]=await Promise.all(['volume.glsl','bake.glsl','trace.glsl','cells.dat'].map(source));
+  const [shared,bake,trace,cells]=await Promise.all([...['volume.glsl','bake.glsl','trace.glsl'].map(source),noise]);
   const resources=[];
   function make(type){
     const id=gl['create'+type]();

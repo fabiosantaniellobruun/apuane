@@ -93,4 +93,4 @@ The CPU builds an ellipsoidal distance field per seed. A GPU pass carves its 160
 
 These are real-time approximations. The light cache follows advected geometry and resolves fine motion in the camera pass. A dense core can still become opaque. Wide layers use mirrored tiles with distant haze. The same seed reproduces the same form, with small pixel differences possible across GPU drivers.
 
-The optional Node script `node engine/noise.mjs` regenerates `cells.dat` locally.
+The noise volume is not downloaded: `engine/noise.mjs` computes it in a module worker when the engine is imported (deterministic, same bytes in every browser).

@@ -110,6 +110,19 @@ def metres(v):
         return None
 
 
+def varint(v):
+    """int32 array -> zigzag LEB128 bytes (7 bits per byte, high bit = more): most deltas fit in one or two bytes."""
+    v = np.asarray(v, np.int64).ravel()
+    u = ((v << 1) ^ (v >> 31)) & 0xffffffff
+    n = 1 + sum((u >= 1 << 7 * k).astype(np.int64) for k in range(1, 5))
+    start = np.cumsum(n) - n
+    out = np.zeros(int(n.sum()), np.uint8)
+    for k in range(5):
+        m = n > k
+        out[start[m] + k] = ((u[m] >> 7 * k) & 127) | np.where(n[m] > k + 1, 128, 0)
+    return out.tobytes()
+
+
 def building_height(p, seed):
     h = metres(p.get('height'))
     if h and 2 <= h <= 200:
@@ -157,14 +170,15 @@ def buildings(h, coast):
                 ring_sizes.append(len(r))
                 pts.append(np.round(np.column_stack([r[:, 0] - E0, N0 - r[:, 1]]) * 10).astype(np.int64))
             count += 1
-    # Footprints only: the browser extrudes and triangulates them (web/main.js). Coordinates in 0.1 m, delta-coded.
+    # Footprints only: the browser extrudes and triangulates them (web/main.js). Coordinates in 0.1 m, delta-coded,
+    # then varint-coded at the end of the file.
     xy = np.diff(np.vstack(pts), axis=0, prepend=[[0, 0]]).astype('<i4')
     head = np.array(heads, np.int64)
     assert max(rings_out) < 256 and max(ring_sizes) < 65536
-    # widest types first so every typed array in the browser starts aligned
-    parts = [xy, np.array(ring_sizes, '<u2'), head[:, 0].astype('<i2'), head[:, 1].astype('<u2'),
+    # widest types first so every typed array in the browser starts aligned; the varint bytes last
+    parts = [np.array(ring_sizes, '<u2'), head[:, 0].astype('<i2'), head[:, 1].astype('<u2'),
              np.array(rings_out, '<u1'), head[:, 2].astype('<u1'), head[:, 3].astype('<u1')]
-    (OUT / 'buildings.bin').write_bytes(zlib.compress(b''.join(x.tobytes() for x in parts), 9))
+    (OUT / 'buildings.bin').write_bytes(zlib.compress(b''.join(x.tobytes() for x in parts) + varint(xy), 9))
     print(f'  edifici: {count}, anelli: {len(ring_sizes)}, vertici: {len(xy)}')
     return dict(count=count, rings=len(ring_sizes), vertices=len(xy), walls=WALLS.tolist(),
                 roofs=[ROOF_TILE.tolist(), ROOF_FLAT.tolist()])

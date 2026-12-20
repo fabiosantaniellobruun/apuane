@@ -300,8 +300,15 @@ async function townGeometry(B) {
   const buf = await inflate('data/buildings.bin');
   let o = 0;
   const take = (T, n) => { const a = new T(buf, o, n); o += n * T.BYTES_PER_ELEMENT; return a; };
-  const xy = take(Int32Array, B.vertices * 2), ringSize = take(Uint16Array, B.rings), base = take(Int16Array, B.count),
-    tall = take(Uint16Array, B.count), rings = take(Uint8Array, B.count), wall = take(Uint8Array, B.count), flat = take(Uint8Array, B.count);
+  const ringSize = take(Uint16Array, B.rings), base = take(Int16Array, B.count), tall = take(Uint16Array, B.count),
+    rings = take(Uint8Array, B.count), wall = take(Uint8Array, B.count), flat = take(Uint8Array, B.count);
+  // xy: zigzag LEB128 varints to the end of the file (build.py varint)
+  const bytes = new Uint8Array(buf, o), xy = new Int32Array(B.vertices * 2);
+  for (let i = 0, p = 0; i < xy.length; i++) {
+    let u = 0, s = 0, c;
+    do { c = bytes[p++]; u |= (c & 127) << s; s += 7; } while (c & 128);
+    xy[i] = (u >>> 1) ^ -(u & 1);
+  }
   const V = B.vertices;
   const pos = new Float32Array(V * 9), tint = new Uint8Array(V * 9);
   const index = new Uint32Array(3 * (V + 2 * B.rings) + 6 * V);   // earcut gives n + 2·holes − 2 triangles per roof
